@@ -1,6 +1,7 @@
 """Live viewer for Sculta scripts and 3D model files. Usage: python serve.py [file-or-folder] [port]."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,6 +53,11 @@ sys.stdout.buffer.write((path or "").encode("utf-8"))
 """
 
 
+def sculta():
+    """Full path, so that the sculta.cmd npm installs on Windows is found too."""
+    return shutil.which("sculta") or "sculta"
+
+
 def show(path):
     """Watch a folder, or a file's folder with that file selected."""
     global ROOT, FOCUS, FOCUS_TIME
@@ -79,9 +85,9 @@ def open_path(kind):
 def convert(path, out):
     """Run Sculta to turn a script or model file into the format that out is named for."""
     if path.suffix.lower() == ".sculta":
-        command = ["sculta", "eval", "--scene", "--fs-root", str(ROOT), "--out", str(out), str(path)]
+        command = [sculta(), "eval", "--scene", "--fs-root", str(ROOT), "--out", str(out), str(path)]
     else:
-        command = ["sculta", "convert", str(path), "-o", str(out)]
+        command = [sculta(), "convert", str(path), "-o", str(out)]
         # STL and OBJ files carry no units; slicers and CAD read them as millimetres.
         if path.suffix.lower() in (".stl", ".obj"):
             command += ["--from-unit", "mm"]
@@ -197,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 name = open_path(kind)
             except (OSError, subprocess.CalledProcessError):
-                return self.send({"error": "the file picker did not start"}, status=500)
+                return self.send({"error": "no file picker: Python needs tkinter (see SETUP.md), or run view.py <path>"}, status=500)
             return self.send({"file": name})
         path = scripts().get(data["file"])
         if not path or path.suffix.lower() != ".sculta":  # never write over a model file
