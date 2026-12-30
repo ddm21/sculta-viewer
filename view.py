@@ -34,7 +34,7 @@ def call(path, data=None):
 
 
 def start(target):
-    command = [sys.executable, str(HERE / "serve.py"), str(target), str(PORT)]
+    command = [sys.executable, str(HERE / "serve.py"), str(target or ""), str(PORT)]
     quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if os.name != "nt":
         return subprocess.Popen(command, start_new_session=True, **quiet)
@@ -85,13 +85,9 @@ def main():
         sys.exit(f"Not found: {target}")
     if not (HERE / "vendor" / "three.module.min.js").exists():
         sys.exit(f"Run once first: python {HERE / 'fetch_vendor.py'}")
-    saved = HERE / "last-folder.txt"
-    last = Path(saved.read_text(encoding="utf-8")) if saved.exists() else None
-    folder = last if last and last.is_dir() else Path.cwd()
-
     running = call("/ping")
     if running is None:
-        start(target or folder)
+        start(target)
         for _ in range(50):
             time.sleep(0.1)
             running = call("/ping")

@@ -19,16 +19,11 @@
   select { flex: 0 1 34vw; min-width: 0; }
   .switch { display: flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .switch input { accent-color: var(--accent); }
-  #save:enabled { background: var(--accent); border-color: var(--accent); color: #fff; }
   main { flex: 1; display: flex; min-height: 0; }
   #left { width: 36%; min-width: 180px; max-width: 75%; display: flex; flex-direction: column; background: var(--panel); }
-  h2 { margin: 0; padding: 7px 12px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
-  #editor { flex: 1; display: flex; min-height: 0; font: 12px/1.6 "Cascadia Code", Consolas, monospace; background: var(--bg); }
-  #gutter { margin: 0; padding: 10px 8px 10px 12px; min-width: 40px; overflow: hidden; text-align: right; color: #545b68; font: inherit; user-select: none; }
-  textarea { flex: 1; resize: none; border: 0; outline: 0; padding: 10px 8px; background: transparent; color: var(--text); font: inherit; white-space: pre; tab-size: 4; }
-  #log { max-height: 28%; overflow: auto; margin: 0; padding: 8px 12px; white-space: pre-wrap; color: var(--muted); font: 11px/1.5 "Cascadia Code", Consolas, monospace; }
+  h2, summary { margin: 0; padding: 7px 12px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+  #log { flex: 1; overflow: auto; margin: 0; padding: 8px 12px; white-space: pre-wrap; color: var(--muted); font: 11px/1.5 "Cascadia Code", Consolas, monospace; }
   #log.bad { color: var(--bad); }
-  #console { border-top: 1px solid var(--line); }
   #split { width: 5px; cursor: col-resize; background: var(--line); }
   #split:hover { background: var(--accent); }
   #view { flex: 1; min-width: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #4a5263, #1b1e25 80%); }
@@ -37,15 +32,28 @@
   #toggle { position: absolute; left: 0; top: 50%; transform: translateY(-50%); padding: 14px 4px; border-radius: 0 6px 6px 0; border-left: 0; z-index: 1; }
   main.collapsed #left, main.collapsed #split { display: none; }
   #browser { top: 12px; left: 12px; width: 190px; max-height: 60%; overflow: auto; }
+  summary { cursor: pointer; user-select: none; }
+  #browser:not([open]) summary { border-bottom: 0; }
   #parts { padding: 4px; }
   #parts label { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #parts label:hover { background: var(--raised); }
   #parts input { accent-color: var(--accent); }
-  #parts i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  #parts .swatch { width: 14px; height: 14px; flex: none; padding: 0; border: 1px solid var(--muted); border-radius: 3px; }
+  #picker { left: 210px; width: 200px; padding: 8px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+  #picker[hidden] { display: none; }
+  #shade { position: relative; height: 120px; border-radius: 4px; cursor: crosshair; touch-action: none; }
+  #shade i { position: absolute; width: 10px; height: 10px; margin: -5px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 2px #000; pointer-events: none; }
+  #hue { appearance: none; margin: 0; height: 10px; border-radius: 5px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  #picker div:last-child { display: flex; gap: 6px; }
+  #hex { flex: 1; min-width: 0; padding: 4px 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font: 12px "Cascadia Code", Consolas, monospace; }
+  #copy { padding: 3px 9px; }
+  #recolor { margin: 0 8px 8px; padding: 3px 10px; }
+  #recolor[hidden] { display: none; }
   #tools { bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; white-space: nowrap; }
-  #tools button { padding: 4px 9px; }
+  #tools button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 56px; padding: 6px 8px 4px; font-size: 11px; }
+  #tools svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   #tools span { width: 1px; background: var(--line); margin: 2px 4px; }
-  #cut { bottom: 62px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; white-space: nowrap; }
+  #cut { bottom: 84px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; white-space: nowrap; }
   #cut[hidden] { display: none; }
   #cut button { padding: 3px 10px; }
   [data-axis="x"] { color: #ff6b6b; }
@@ -94,19 +102,21 @@
     <option value="obj">OBJ</option>
     <option value="glb">GLB</option>
   </select>
-  <button id="save" disabled title="Ctrl+S">Save</button>
 </header>
-<main>
+<main class="collapsed">
   <div id="left">
-    <h2>Script</h2>
-    <div id="editor"><pre id="gutter"></pre><textarea id="code" spellcheck="false" wrap="off"></textarea></div>
-    <div id="console"><h2>Console</h2></div>
+    <h2>Console</h2>
     <pre id="log"></pre>
   </div>
   <div id="split"></div>
   <div id="view">
-    <button id="toggle" title="Hide script and console" aria-expanded="true">&#9664;</button>
-    <div id="browser" class="float"><h2>Bodies</h2><div id="parts"></div></div>
+    <button id="toggle" title="Show console" aria-expanded="false">&#9654;</button>
+    <details id="browser" class="float" open><summary>Bodies</summary><div id="parts"></div><button id="recolor" title="Back to the model's own colours" hidden>Reset colours</button></details>
+    <div id="picker" class="float" hidden>
+      <div id="shade"><i></i></div>
+      <input id="hue" type="range" min="0" max="360" title="Hue">
+      <div><input id="hex" maxlength="7" spellcheck="false" title="Hex colour code"><button id="copy">Copy</button></div>
+    </div>
     <div id="cubebox"><div id="cube"></div></div>
     <div id="cut" class="float" hidden>
       <button data-axis="x" aria-pressed="true">X</button>
@@ -116,13 +126,14 @@
       <input id="depth" type="range" min="0" max="1" step="0.001" value="0.5" title="Cut position">
     </div>
     <div id="tools" class="float">
-      <button data-view="iso">Home</button>
-      <button id="fit">Fit</button>
+      <button data-view="iso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
+      <button id="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z"/></svg>Fit</button>
       <span></span>
-      <button id="edges" aria-pressed="true">Edges</button>
-      <button id="wire" aria-pressed="false">Wireframe</button>
-      <button id="grid" aria-pressed="true">Grid</button>
-      <button id="section" aria-pressed="false">Section</button>
+      <button id="edges" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>Edges</button>
+      <button id="wire" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></svg>Wireframe</button>
+      <button id="grid" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16"/></svg>Grid</button>
+      <button id="bed" aria-pressed="true" title="Highlight the 256 × 256 mm printer bed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17v3M19 17v3M8 17v-6h8v6M10 4h4l-2 4z"/></svg>Bed 256</button>
+      <button id="section" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M8 6H4v12h4M16 6h1M20 6v1M20 11v2M20 17v1M16 18h1"/></svg>Section</button>
     </div>
   </div>
 </main>
@@ -349,19 +360,27 @@ renderer.domElement.addEventListener("pointerup", event => {
 
 renderer.setAnimationLoop(() => {
   controls.update();
+  // Seen from underneath, the bed is not highlighted: only the faded grid remains.
+  if (floor) floor.userData.bed.visible = on("bed") && camera.position.y >= controls.target.y;
   const e = camera.matrixWorldInverse.elements;
   $("cube").style.transform = `translateZ(-31px) matrix3d(${[e[0], -e[1], e[2], 0, -e[4], e[5], -e[6], 0, e[8], -e[9], e[10], 0, 0, 0, 0, 1].join()})`;
   renderer.render(scene, camera);
   placeLabels();
 });
 
-let model, floor, shown = {}, dirty = false, chosen = "";
+let model, floor, shown = {}, chosen = "";
+const tab = Math.random().toString(36).slice(2);  // tells the server when this tab goes away
 const hidden = new Set();
+const colors = new Map();  // body name -> preview colour; the file and exports keep their own
+const BED = 0.256;  // printer bed, 256 mm square; the preview model is in metres
 const on = id => $(id).getAttribute("aria-pressed") === "true";
 
 function fit(direction) {
   if (!model) return;
-  const sphere = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+  const box = new THREE.Box3().setFromObject(model);
+  // A named view (Home, the cube) shows the whole bed; Fit closes in on the model.
+  if (direction && floor && on("grid") && on("bed")) box.expandByObject(floor.userData.bed);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
   const way = direction ? new THREE.Vector3(...DIRECTIONS[direction]) : camera.position.clone().sub(controls.target);
   const radius = sphere.radius || 1;
   const distance = radius * 4;  // only keeps the camera clear of the model
@@ -379,9 +398,19 @@ function dispose(object) {
 }
 
 function apply() {
-  if (floor) floor.visible = on("grid");
+  if (floor) {
+    floor.visible = on("grid");
+    floor.userData.wide.material.opacity = on("bed") ? 0.2 : 1;  // faded behind the highlighted bed
+  }
   if (!model) return;
-  for (const part of model.children) part.visible = !hidden.has(part.name);
+  for (const part of model.children) {
+    part.visible = !hidden.has(part.name);
+    part.traverse(child => {
+      if (!child.isMesh || child.userData.stencil) return;
+      for (const material of [child.material].flat()) material.color.set(colors.get(part.name) ?? material.userData.color);
+    });
+  }
+  $("recolor").hidden = !colors.size;
   model.traverse(child => {
     if (child.userData.stencil) return;
     if (child.isLineSegments) child.visible = on("edges") && !on("wire");
@@ -391,13 +420,95 @@ function apply() {
   measure();
 }
 
+// Our own colour picker: the browser's shows RGB fields, and a hex code is easier to copy and paste.
+let picking = null;  // { name, swatch, h, s, v }
+
+function toHex(h, s, v) {
+  const channel = n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, "0"); };
+  return "#" + channel(5) + channel(3) + channel(1);
+}
+
+function readHex(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const v = Math.max(r, g, b), d = v - Math.min(r, g, b);
+  const h = !d ? picking.h : 60 * (v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  Object.assign(picking, { h, s: v ? d / v : 0, v });
+}
+
+function drawPicker() {
+  const { h, s, v } = picking;
+  $("shade").style.background = `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${h} 100% 50%))`;
+  Object.assign($("shade").firstElementChild.style, { left: s * 100 + "%", top: (1 - v) * 100 + "%" });
+  $("hue").value = h;
+}
+
+function paintBody(hex) {
+  colors.set(picking.name, hex);
+  picking.swatch.style.background = hex;
+  apply();
+  drawPicker();
+}
+
+function fromPicker() {
+  const hex = toHex(picking.h, picking.s, picking.v);
+  $("hex").value = hex;
+  paintBody(hex);
+}
+
+function openPicker(name, swatch) {
+  picking = { name, swatch, h: 0, s: 0, v: 0 };
+  const hex = "#" + new THREE.Color(getComputedStyle(swatch).backgroundColor).getHexString();
+  readHex(hex);
+  $("hex").value = hex;
+  $("copy").textContent = "Copy";
+  $("picker").hidden = false;
+  const top = swatch.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  $("picker").style.top = Math.max(8, Math.min(top, view.clientHeight - $("picker").offsetHeight - 8)) + "px";
+  drawPicker();
+}
+
+function closePicker() {
+  picking = null;
+  $("picker").hidden = true;
+}
+
+function shadeAt(event) {
+  const r = $("shade").getBoundingClientRect();
+  picking.s = THREE.MathUtils.clamp((event.clientX - r.left) / r.width, 0, 1);
+  picking.v = 1 - THREE.MathUtils.clamp((event.clientY - r.top) / r.height, 0, 1);
+  fromPicker();
+}
+
+$("shade").onpointerdown = event => { $("shade").setPointerCapture(event.pointerId); shadeAt(event); };
+$("shade").onpointermove = event => { if (event.buttons) shadeAt(event); };
+$("hue").oninput = () => { picking.h = Number($("hue").value); fromPicker(); };
+$("hex").onfocus = () => $("hex").select();
+$("hex").oninput = () => {
+  const typed = $("hex").value.trim().replace(/^#?/, "#").toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(typed)) return;  // wait until the code is complete
+  readHex(typed);
+  paintBody(typed);
+};
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("hex").value);
+    $("copy").textContent = "Copied";
+  } catch {
+    $("hex").select();  // no clipboard access: leave it selected for Ctrl+C
+  }
+};
+addEventListener("pointerdown", event => { if (picking && !event.target.closest("#picker, .swatch")) closePicker(); }, true);
+addEventListener("keydown", event => { if (event.key === "Escape") closePicker(); });
+
 function listParts() {
+  closePicker();
   $("parts").replaceChildren(...(model?.children ?? []).map((part, index) => {
     const row = document.createElement("label");
     const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: !hidden.has(part.name) });
     box.onchange = () => { box.checked ? hidden.delete(part.name) : hidden.add(part.name); apply(); };
-    const swatch = document.createElement("i");
+    const swatch = Object.assign(document.createElement("button"), { className: "swatch", title: "Change preview colour" });
     part.traverse(child => { if (child.isMesh && !child.userData.stencil) swatch.style.background = "#" + [child.material].flat()[0].color.getHexString(); });
+    swatch.onclick = () => openPicker(part.name, swatch);
     row.append(box, swatch, part.name || "body " + (index + 1));
     row.title = part.name;
     return row;
@@ -415,6 +526,9 @@ function setModel(next) {
     const meshes = [];
     model.traverse(child => { if (child.isMesh) meshes.push(child); });
     for (const mesh of meshes) {
+      // Bodies can share a material; give each its own so one can be recoloured alone.
+      const own = [mesh.material].flat().map(shared => Object.assign(shared.clone(), { userData: { color: shared.color.clone() } }));
+      mesh.material = Array.isArray(mesh.material) ? own : own[0];
       for (const material of [mesh.material].flat()) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       mesh.renderOrder = 3;
       for (const material of [stencilBack, stencilFront]) {
@@ -428,14 +542,30 @@ function setModel(next) {
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const span = Math.max(size.x, size.z, size.y / 2) || 1;
-    const step = 10 ** Math.floor(Math.log10(span / 2));
-    const cells = Math.ceil(span * 2.5 / step / 2) * 2;
-    floor = new THREE.GridHelper(cells * step, cells, 0x7c879b, 0x566072);
+    // One square size for the bed and the grid around it: 16 mm, doubled for very large models.
+    let step = BED / 16;
+    while (span * 2.5 / step > 120) step *= 2;
+    const cells = Math.max(Math.ceil(span * 2.5 / step / 2), Math.ceil(BED / step)) * 2;  // even, so the lines meet the bed's
+    const wide = new THREE.GridHelper(cells * step, cells, 0x7c879b, 0x566072);
+    wide.material.transparent = true;
+    // The printer's bed, centred under the model, on a light tint.
+    const flat = new THREE.PlaneGeometry(BED, BED).rotateX(-Math.PI / 2);
+    const bed = new THREE.Group();
+    bed.add(
+      new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: 0x3b9eff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })),
+      new THREE.GridHelper(BED, Math.max(1, Math.round(BED / step)), 0x7c879b, 0x7c879b),
+      new THREE.LineSegments(new THREE.EdgesGeometry(flat), new THREE.LineBasicMaterial({ color: 0x3b9eff })),
+    );
+    bed.name = "bed";
+    bed.position.y = span * 0.0005;  // just above the wide grid, so the two do not flicker
+    floor = new THREE.Group();
+    floor.add(wide, bed);
+    floor.userData = { wide, bed };
     box.getCenter(floor.position).setY(box.min.y - span * 0.001);
     scene.add(model, floor);
   }
-  listParts();
   apply();
+  listParts();
   measure();
 }
 
@@ -444,23 +574,10 @@ function status(text, state = "") {
   $("dot").className = state;
 }
 
-function number() {
-  const lines = $("code").value.split("\n").length;
-  $("gutter").textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n") + "\n\n";
-  $("gutter").scrollTop = $("code").scrollTop;
-}
-
-function setDirty(value) {
-  dirty = value;
-  $("save").disabled = !value;
-}
-
 async function poll() {
   const want = $("follow").checked ? "" : chosen;
-  const state = await (await fetch("/state?file=" + encodeURIComponent(want))).json();
-  // Never swap files under unsaved edits.
-  if (dirty && state.file !== shown.file) return status("Another file changed. Save to switch.");
-  const list = state.files.join("\n");
+  const state = await (await fetch("/state?" + new URLSearchParams({ file: want, tab }))).json();
+  const list = [state.root, ...state.files].join("\n");  // the headings name the root
   if (list !== $("file").dataset.list) {
     // Show file names only, under a heading per folder so equal names stay distinct.
     const groups = new Map();
@@ -471,8 +588,8 @@ async function poll() {
       groups.get(folder).push(new Option(path.slice(cut + 1), path));
     }
     $("file").replaceChildren(...[...groups].sort(([a], [b]) => a.localeCompare(b)).flatMap(([folder, options]) => {
-      if (!folder) return options;
-      const group = Object.assign(document.createElement("optgroup"), { label: folder });
+      const top = state.root.split(/[\\/]/).filter(Boolean).pop() || state.root;
+      const group = Object.assign(document.createElement("optgroup"), { label: folder ? top + "/" + folder : top });
       group.append(...options);
       return group;
     }));
@@ -482,21 +599,16 @@ async function poll() {
   $("file").title = state.root + "/" + state.file;
   if (!state.file) {
     setModel(null);
-    $("code").value = $("log").textContent = "";
-    number();
+    $("log").textContent = "";
     shown = state;
-    return status("No models or .sculta files in " + state.root);
+    return status(state.root ? "No .sculta files in " + state.root : "Open a folder or a file to start");
   }
   const switched = state.file !== shown.file || state.root !== shown.root;
   if (!switched && state.mtime === shown.mtime) return;
-  if (dirty) return status("File changed on disk. Your unsaved edits are kept here.", "bad");
-  $("code").readOnly = !state.editable;
-  $("code").value = state.editable ? state.code : "# " + state.file + "\n# A model file: view only.";
-  number();
   $("log").textContent = state.log;
   $("log").className = state.ok ? "" : "bad";
   status(state.ok ? "Built " + new Date().toLocaleTimeString() : "Build failed, showing the last good model", state.ok ? "good" : "bad");
-  if (switched) { hidden.clear(); measuring = false; }
+  if (switched) { hidden.clear(); colors.clear(); measuring = false; }
   const refit = switched || !model;
   if (!state.model) { if (switched) setModel(null); }
   else if (switched || state.model !== shown.model) {
@@ -506,27 +618,11 @@ async function poll() {
   shown = state;
 }
 
-async function save() {
-  if (!dirty) return;
-  const response = await fetch("/save", {
-    method: "POST",
-    headers: { "X-Sculta-Viewer": "1" },
-    body: JSON.stringify({ file: shown.file, mtime: shown.mtime, code: $("code").value }),
-  });
-  if (!response.ok) return status("Not saved: " + (await response.json()).error + ". Copy your edits, then reload.", "bad");
-  setDirty(false);
-}
-
-$("code").oninput = () => { setDirty(true); number(); };
-$("code").onscroll = () => { $("gutter").scrollTop = $("code").scrollTop; };
 $("file").onchange = event => {
-  if (dirty && !confirm("Discard unsaved edits?")) { event.target.value = shown.file; return; }
-  setDirty(false);
   $("follow").checked = false;
   chosen = event.target.value;
 };
 async function open(kind) {
-  if (dirty && !confirm("Discard unsaved edits?")) return;
   $("openFolder").disabled = $("openFile").disabled = true;
   status("Choose a " + kind + " in the Windows dialog");
   try {
@@ -534,7 +630,6 @@ async function open(kind) {
     const result = await response.json();
     if (!response.ok) return status("Could not open: " + result.error, "bad");
     if (result.file === null) return status("Nothing opened");
-    setDirty(false);
     $("follow").checked = kind === "folder";
     chosen = result.file;
     shown = {};
@@ -548,7 +643,7 @@ $("openFile").onclick = () => open("file");
 $("toggle").onclick = () => {
   const collapsed = document.querySelector("main").classList.toggle("collapsed");
   $("toggle").textContent = collapsed ? "\u25B6" : "\u25C0";
-  $("toggle").title = (collapsed ? "Show" : "Hide") + " script and console";
+  $("toggle").title = (collapsed ? "Show" : "Hide") + " console";
   $("toggle").setAttribute("aria-expanded", !collapsed);
 };
 $("section").onclick = () => {
@@ -568,7 +663,6 @@ $("export").onchange = async event => {
   const format = event.target.value;
   event.target.value = "";
   if (!shown.file) return status("Nothing to export", "bad");
-  if (dirty) return status("Save your edits before exporting", "bad");
   status("Exporting " + format.toUpperCase());
   const response = await fetch("/export?" + new URLSearchParams({ file: shown.file, format }));
   if (!response.ok) return status("Export failed: " + (await response.json()).error, "bad");
@@ -581,18 +675,19 @@ $("export").onchange = async event => {
 };
 $("unit").value = localStorage.getItem("unit") === "cm" ? "cm" : "mm";
 $("unit").onchange = () => { localStorage.setItem("unit", $("unit").value); measure(); };
-$("save").onclick = save;
 $("fit").onclick = () => fit();
+$("recolor").onclick = () => { colors.clear(); apply(); listParts(); };
 for (const button of document.querySelectorAll("[data-view]")) button.onclick = () => fit(button.dataset.view);
-for (const id of ["edges", "wire", "grid"]) $(id).onclick = () => { $(id).setAttribute("aria-pressed", !on(id)); apply(); };
+for (const id of ["edges", "wire", "grid", "bed"]) $(id).onclick = () => { $(id).setAttribute("aria-pressed", !on(id)); apply(); };
 $("split").onpointerdown = event => {
   const split = event.target;
   split.setPointerCapture(event.pointerId);
   split.onpointermove = move => { $("left").style.width = move.clientX + "px"; };
   split.onpointerup = () => { split.onpointermove = null; };
 };
-addEventListener("keydown", event => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "s") { event.preventDefault(); save(); }
+// keepalive lets the request finish after the page is gone.
+addEventListener("pagehide", () => {
+  fetch("/close", { method: "POST", keepalive: true, headers: { "X-Sculta-Viewer": "1" }, body: JSON.stringify({ tab }) });
 });
 
 listParts();

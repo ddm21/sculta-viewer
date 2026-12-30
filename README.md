@@ -1,6 +1,6 @@
 # Sculta viewer
 
-**Why:** watch a Sculta model change while the AI (or you) writes it, like OpenSCAD: code on the left, 3D preview on the right.
+**Why:** watch a Sculta model change while the AI (or you) writes it: console on the left, 3D preview on the right.
 
 ## Setup
 
@@ -15,11 +15,12 @@ Double-click `Open Viewer.pyw` (Windows) or `Open Viewer.command` (macOS), or ru
 - Opens `.sculta` scripts, and `.stl`, `.3mf`, `.glb` and `.obj` models (view only). STEP files are not supported.
 - Click the model to see its overall bounding box and X, Y, Z sizes in mm or cm. Click empty space to hide it.
 - "Export" downloads the shown model as STL, 3MF, OBJ or GLB. Bodies you have hidden are included.
-- "Open folder" and "Open file" use your system's file picker. A folder lists every supported file under it (up to 2000).
+- "Open folder" and "Open file" use your system's file picker. A folder lists every `.sculta` file under it, including nested folders, grouped by folder name (up to 2000). A file shows that file alone, and is how you open an `.stl`, `.3mf`, `.glb` or `.obj` model.
 - "Follow latest change" shows whichever `.sculta` file was saved last.
-- Ctrl+S saves your edits to the file. It refuses if the file changed on disk meanwhile.
+- Nothing is remembered. The viewer starts empty unless you name a file or folder, and forgets it a few seconds after you close its last tab.
+- The viewer never changes your files. Edit scripts in your own editor; the page follows each save.
 - A failed build shows the error and keeps the last good model.
-- CAD-style controls: view cube, Home and Fit, an orthographic view, edges, wireframe, grid, show or hide each body, a draggable divider, and an arrow button that hides the script and console.
+- CAD-style controls: view cube, Home and Fit, an orthographic view, edges, wireframe, a floor grid, a "Bed 256" button that highlights a 256 × 256 mm printer bed on it (centred under the model; the rest of the grid fades; both use 16 mm squares; no highlight when viewed from below), show or hide each body (click the Bodies heading to fold the list away), change a body's colour in the preview (click its colour square to pick a shade or paste a hex code; files and exports are not changed), a draggable divider, and an arrow button that shows the console (closed at first).
 
 - "Section" cuts the model along X, Y or Z. Drag the arrow (red X, green Y, blue Z; yellow when you can grab it) or the slider; "Flip" keeps the other side.
 

@@ -14,6 +14,8 @@ Save it to a file (`.sculta`, `.stl`, `.3mf`, `.glb`, `.obj`), then run
 
     python view.py <path to the file or its folder>
 
+A folder lists its `.sculta` files only; to show a mesh, pass the file itself.
+
 The command returns at once. The page follows later saves by itself. `.sculta` scripts must be saved files: models held in memory (Sculta MCP `eval`) do not appear.
 
 ## Watch and control (while the viewer runs)

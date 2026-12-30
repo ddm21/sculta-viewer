@@ -14,25 +14,30 @@ from urllib.parse import parse_qs, quote, urlparse
 
 HERE = Path(__file__).resolve().parent
 ARGS = [a for a in sys.argv[1:] if a != "--open"]
-ROOT = Path(ARGS[0] if ARGS else ".").resolve()
+ROOT = None  # the watched folder; nothing is kept once the viewer is closed
 MESHES = (".stl", ".3mf", ".glb", ".obj")
 EXPORTS = ("stl", "3mf", "obj", "glb")
-FOCUS, FOCUS_TIME = "", 0  # a file asked for by name is shown until another one changes
+ONLY = None  # set when a single file is opened: nothing else is listed
 PORT = int(ARGS[1]) if len(ARGS) > 1 else 8765
 OUT = Path(tempfile.mkdtemp(prefix="sculta-viewer-"))
 LOCK = threading.Lock()
 DIALOG = threading.Lock()
 BUILDS = {}  # full path -> build result
+TABS = set()  # ids of the open browser tabs
 SEEN = 0.0  # when a browser tab last asked for the state
 LIMIT = 2000  # keeps a very large folder, such as a whole drive, from stalling the viewer
 
 
 def scripts():
     found = {}
+    if ROOT is None:
+        return found
+    if ONLY:
+        return {ONLY.name: ONLY} if ONLY.is_file() else found
     for folder, dirs, names in os.walk(ROOT):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d != "node_modules"]
         for name in names:
-            if name.lower().endswith((".sculta", *MESHES)) and len(found) < LIMIT:
+            if name.lower().endswith(".sculta") and len(found) < LIMIT:
                 path = Path(folder, name)
                 found[path.relative_to(ROOT).as_posix()] = path
     return found
@@ -59,15 +64,26 @@ def sculta():
 
 
 def show(path):
-    """Watch a folder, or a file's folder with that file selected."""
-    global ROOT, FOCUS, FOCUS_TIME
+    """Watch a folder and everything under it, or one file alone."""
+    global ROOT, ONLY
     ROOT = path if path.is_dir() else path.parent
-    FOCUS, FOCUS_TIME = ("", 0) if path.is_dir() else (path.name, time.time_ns())
-    (HERE / "last-folder.txt").write_text(str(ROOT), encoding="utf-8")  # for the next start
+    ONLY = None if path.is_dir() else path
+
+
+def forget():
+    """Drop the folder and the built models, unless a tab is open again (a reload)."""
+    global ROOT, ONLY
+    with LOCK:
+        if TABS:
+            return
+        ROOT = ONLY = None
+        BUILDS.clear()
+        for built in OUT.glob("*.glb"):
+            built.unlink(missing_ok=True)
 
 
 def pick(kind):
-    run = subprocess.run([sys.executable, "-c", PICKER, kind, str(ROOT)], capture_output=True, check=True)
+    run = subprocess.run([sys.executable, "-c", PICKER, kind, str(ROOT or Path.home())], capture_output=True, check=True)
     return run.stdout.decode("utf-8")
 
 
@@ -169,60 +185,57 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send({"error": log}, status=500)
                 return self.send(out.read_bytes(), "application/octet-stream", download=out.name)
         if url.path == "/state":
+            query = parse_qs(url.query)
             SEEN = time.monotonic()
+            if "tab" in query:  # sent by the page, not by scripts reading the state
+                TABS.add(query["tab"][0])
             files = scripts()
-            name = parse_qs(url.query).get("file", [""])[0]
+            name = query.get("file", [""])[0]
             newest = max(files, key=lambda n: files[n].stat().st_mtime_ns, default="")
-            if FOCUS in files and files[newest].stat().st_mtime_ns <= FOCUS_TIME:
-                newest = FOCUS
             name = name if name in files else newest
-            state = {"files": sorted(files), "file": name, "newest": newest, "root": str(ROOT)}
+            state = {"files": sorted(files), "file": name, "newest": newest, "root": str(ROOT or "")}
             if name:
                 state.update(build(files[name]))
-                state["editable"] = files[name].suffix.lower() == ".sculta"
-                state["code"] = files[name].read_text(encoding="utf-8", errors="replace") if state["editable"] else ""
             return self.send(state)
         self.send({}, status=404)
 
     def do_POST(self):
         # The custom header cannot be sent cross-site without a CORS preflight, which we refuse.
-        if not self.local() or self.headers.get("X-Sculta-Viewer") != "1" or self.path not in ("/save", "/open", "/stop"):
+        if not self.local() or self.headers.get("X-Sculta-Viewer") != "1" or self.path not in ("/open", "/close", "/stop"):
             return self.send({}, status=403)
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/stop":
             self.send({})
             return threading.Thread(target=self.server.shutdown).start()
+        if self.path == "/close":  # a tab was closed or reloaded
+            TABS.discard(data.get("tab"))
+            if not TABS:  # wait a moment: a reload asks again straight away
+                threading.Timer(3, forget).start()
+            return self.send({})
         if self.path == "/open" and "path" in data:  # sent by view.py
             target = Path(data["path"]).resolve()
             if not target.exists():
                 return self.send({"error": "not found"}, status=404)
             show(target)
             return self.send({})
-        if self.path == "/open":
-            kind = "folder" if data.get("kind") == "folder" else "file"
-            try:
-                name = open_path(kind)
-            except (OSError, subprocess.CalledProcessError):
-                return self.send({"error": "no file picker: Python needs tkinter (see SETUP.md), or run view.py <path>"}, status=500)
-            return self.send({"file": name})
-        path = scripts().get(data["file"])
-        if not path or path.suffix.lower() != ".sculta":  # never write over a model file
-            return self.send({"error": "unknown file"}, status=404)
-        if str(path.stat().st_mtime_ns) != data["mtime"]:
-            return self.send({"error": "file changed on disk"}, status=409)
-        path.write_text(data["code"], encoding="utf-8", newline="")
-        self.send({})
+        kind = "folder" if data.get("kind") == "folder" else "file"
+        try:
+            name = open_path(kind)
+        except (OSError, subprocess.CalledProcessError):
+            return self.send({"error": "no file picker: Python needs tkinter (see SETUP.md), or run view.py <path>"}, status=500)
+        self.send({"file": name})
 
     def log_message(self, *args):
         pass
 
 
-if ARGS:
-    show(ROOT)
-print(f"Sculta viewer: http://localhost:{PORT}  (watching {ROOT})", flush=True)
+if ARGS and ARGS[0]:
+    show(Path(ARGS[0]).resolve())
+print(f"Sculta viewer: http://localhost:{PORT}  (watching {ROOT or 'nothing yet'})", flush=True)
 # Windows would otherwise let a second server share the port.
 ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
 server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
 if "--open" in sys.argv:
     webbrowser.open(f"http://localhost:{PORT}")
 server.serve_forever()
+shutil.rmtree(OUT, ignore_errors=True)
