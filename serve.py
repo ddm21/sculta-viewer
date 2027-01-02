@@ -13,12 +13,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
 HERE = Path(__file__).resolve().parent
-ARGS = [a for a in sys.argv[1:] if a != "--open"]
 ROOT = None  # the watched folder; nothing is kept once the viewer is closed
 MESHES = (".stl", ".3mf", ".glb", ".obj")
 EXPORTS = ("stl", "3mf", "obj", "glb")
 ONLY = None  # set when a single file is opened: nothing else is listed
-PORT = int(ARGS[1]) if len(ARGS) > 1 else 8765
 OUT = Path(tempfile.mkdtemp(prefix="sculta-viewer-"))
 LOCK = threading.Lock()
 DIALOG = threading.Lock()
@@ -59,8 +57,12 @@ sys.stdout.buffer.write((path or "").encode("utf-8"))
 
 
 def sculta():
-    """Full path, so that the sculta.cmd npm installs on Windows is found too."""
-    return shutil.which("sculta") or "sculta"
+    """The copy packed inside the desktop app, else the one on PATH.
+
+    A full path, so that the sculta.cmd npm installs on Windows is found too.
+    """
+    packed = HERE / ("sculta.exe" if os.name == "nt" else "sculta")
+    return str(packed) if packed.is_file() else shutil.which("sculta") or "sculta"
 
 
 def show(path):
@@ -112,7 +114,9 @@ def convert(path, out):
     try:
         run = subprocess.run(
             command, cwd=path.parent, capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=60,
+            errors="replace", timeout=60, stdin=subprocess.DEVNULL,
+            # The desktop app has no console: do not let each build open one.
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
         return run.returncode == 0 and out.exists(), (run.stdout + run.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -161,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/ping":
             return self.send({"viewing": time.monotonic() - SEEN < 5})
-        if url.path == "/":
+        if url.path == "/":  # the desktop app adds ?app
             return self.send((HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
         if url.path.startswith("/vendor/"):
             vendor = HERE / "vendor"
@@ -229,13 +233,25 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-if ARGS and ARGS[0]:
-    show(Path(ARGS[0]).resolve())
-print(f"Sculta viewer: http://localhost:{PORT}  (watching {ROOT or 'nothing yet'})", flush=True)
-# Windows would otherwise let a second server share the port.
-ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
-server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-if "--open" in sys.argv:
-    webbrowser.open(f"http://localhost:{PORT}")
-server.serve_forever()
-shutil.rmtree(OUT, ignore_errors=True)
+def serve(port):
+    """A server ready to run. Port 0 picks a free one."""
+    # Windows would otherwise let a second server share the port.
+    ThreadingHTTPServer.allow_reuse_address = sys.platform != "win32"
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--open"]
+    port = int(args[1]) if len(args) > 1 else 8765
+    if args and args[0]:
+        show(Path(args[0]).resolve())
+    print(f"Sculta viewer: http://localhost:{port}  (watching {ROOT or 'nothing yet'})", flush=True)
+    server = serve(port)
+    if "--open" in sys.argv:
+        webbrowser.open(f"http://localhost:{port}")
+    server.serve_forever()
+    shutil.rmtree(OUT, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

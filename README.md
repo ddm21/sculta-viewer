@@ -24,6 +24,15 @@ Double-click `Open Viewer.pyw` (Windows) or `Open Viewer.command` (macOS), or ru
 
 - "Section" cuts the model along X, Y or Z. Drag the arrow (red X, green Y, blue Z; yellow when you can grab it) or the slider; "Flip" keeps the other side.
 
+## Desktop app
+
+`python build_app.py` packs the viewer and Sculta into `dist/Sculta Viewer.exe`: one file that runs without installing Python or Sculta. Copy it anywhere and double-click it, or drop a file or folder on it. How to build it: [`SETUP.md`](SETUP.md#build-the-portable-app).
+
+- It uses the same page in its own window. Export asks where to save, and the mm/cm choice is not remembered.
+- It needs Microsoft's WebView2, which Windows 11 includes.
+- It does not answer on port 8765, so AI agents watch and control the browser viewer, not the app. Both can run at once.
+- It contains [Sculta](https://github.com/wrong-nebula/sculta) (MIT) and its licence.
+
 ## Limits
 
 - It shows saved `.sculta` files only. Sculta MCP `eval` calls keep the script in memory, so an AI must write the file for the model to appear.
@@ -34,6 +43,6 @@ Double-click `Open Viewer.pyw` (Windows) or `Open Viewer.command` (macOS), or ru
 
 MIT, see `LICENSE`. three.js, downloaded by `fetch_vendor.py`, is also MIT.
 
-## Status (2026-12-28)
+## Status (2027-01-02)
 
-Tested on Windows. **macOS and Linux have not been run yet.** The system file picker, the Export menu and the npm build of Sculta have not been tried.
+Tested on Windows, the desktop app included. **macOS and Linux have not been run yet.** The tkinter file picker of the browser viewer and the npm build of Sculta have not been tried.

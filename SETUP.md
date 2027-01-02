@@ -61,6 +61,20 @@ python3 view.py --check
 
 It opens <http://localhost:8765> in your default browser. `view.py --stop` stops it.
 
+## Build the portable app
+
+Optional. In the viewer's folder, after `fetch_vendor.py` (Windows shown):
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-app.txt
+.venv\Scripts\python build_app.py
+```
+
+The result is `dist\Sculta Viewer.exe`. It packs the `sculta` found on `PATH`; to pack another, add its path after `build_app.py`. It must be the program from a release download, not the script that npm installs. Build again after changing the viewer or updating Sculta.
+
+A build only runs on the system it was made on. Only the Windows build has been tried.
+
 ## Problems
 
 | Problem | Fix |

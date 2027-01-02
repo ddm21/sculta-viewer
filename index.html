@@ -671,8 +671,11 @@ $("export").onchange = async event => {
   link.download = shown.file.split("/").pop().replace(/\.[^.]+$/, "") + "." + format;
   link.click();
   URL.revokeObjectURL(link.href);
-  status("Exported " + link.download + " to your browser's downloads", "good");
+  // The desktop app asks where to save, and the page cannot tell whether that was cancelled.
+  status(window.pywebview ? "Choose where to save " + link.download : "Exported " + link.download + " to your browser's downloads", "good");
 };
+// The desktop window's title bar already shows the logo and name.
+if (new URLSearchParams(location.search).has("app")) document.querySelector(".brand").remove();
 $("unit").value = localStorage.getItem("unit") === "cm" ? "cm" : "mm";
 $("unit").onchange = () => { localStorage.setItem("unit", $("unit").value); measure(); };
 $("fit").onclick = () => fit();
